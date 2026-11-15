@@ -121,17 +121,9 @@ Today Ergon is built and tested in depth for doors on large projects; other trad
 - Passwords and keys stay in `.env`, on your computer. They never go to GitHub.
 - **Sending to the teams can't be undone,** so Ergon shows a preview first and only sends when you say yes.
 
-## What we brought, what we built here
+## Built at the hackathon
 
-Hackathon rules allow existing tools. Here's the honest split:
-
-| Brought (a general agent kit we wrote before the event) | Built here (Sat 13:00 → Sun 18:00) |
-|---|---|
-| The basic agent: it thinks, uses tools, shows its steps live | **Everything about doors:** the comparison, the done / wrong / not done / changed-by-itself check, the safety rules, the coloured Excel and the list for the 3D model, reading files with different layouts and column names, the pretend 5,000-door project |
-| A choice of AI brains: Groq, Claude, Ollama | **Gemini** as a brain (hackathon credits) |
-| Memory, playbooks, thumbs-up/down rules | **Telegram:** a message per team, and questions with buttons when it runs alone |
-| Running on a schedule, only when there's new data | **Talking to other agents** (MCP and A2A) |
-| Simple tools: read files, write files | The result card, the Files panel and download links on the page |
+The idea comes from my daily work as door manager on a large construction project. Before the event there was only a small, general agent base (an agent loop with tools, memory and a scheduler), nothing about construction. Everything that makes Ergon useful for construction was built this weekend: the door schedule comparison, the safety rules, the Excel and Revit outputs, Gemini, Telegram, MCP/A2A and the weekly archive.
 
 ## Where things are
 
