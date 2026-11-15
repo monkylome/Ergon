@@ -4,7 +4,7 @@
 
 *«Έργον» is ancient Greek for «work».* · Hackathon AI Summit, Athens 2026 (14–15 Nov)
 
-▶ **Demo video (1 min):** YOUTUBE_LINK_HERE
+▶ **Demo video:** https://youtu.be/yt13mQOfvy0
 
 ---
 
