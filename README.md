@@ -121,9 +121,9 @@ Today Ergon is built and tested in depth for doors on large projects; other trad
 - Passwords and keys stay in `.env`, on your computer. They never go to GitHub.
 - **Sending to the teams can't be undone,** so Ergon shows a preview first and only sends when you say yes.
 
-## Built at the hackathon
+## Where the idea comes from
 
-The idea comes from my daily work as door manager on a large construction project. Before the event there was only a small, general agent base (an agent loop with tools, memory and a scheduler), nothing about construction. Everything that makes Ergon useful for construction was built this weekend: the door schedule comparison, the safety rules, the Excel and Revit outputs, Gemini, Telegram, MCP/A2A and the weekly archive.
+The idea comes from my daily work as door manager on a large construction project. I had discussed it with a friend before the event.
 
 ## Where things are
 
