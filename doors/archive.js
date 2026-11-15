@@ -2,11 +2,14 @@
 // history of what Ergon found each time.
 //
 //   reports/<project>/history.csv                one row per check: done, wrong, not done, unexpected, rules…
-//   reports/<project>/<date> <this week file>/   the Excel, the Revit CSV, findings.json and report.md
+//   reports/<project>/<date> <this week file>/   the Excel, the Revit CSV, findings.json, report.md and
+//                                                notifications.md (who was told what, when, and through which channel)
+//                                                and inputs.md (which files were checked, their fingerprint, who started it)
 //
 // The project name comes from PROJECT_NAME in .env (default "Demo project").
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 
 const ROOT = path.resolve("reports");
 const LIFE = /fire|smoke|panic/i;
@@ -19,7 +22,7 @@ const HEADER = ["date", "check", "done", "wrong_value", "not_done", "unexpected"
 const csvCell = (v) => { const t = String(v ?? ""); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
 
 // Called by weekly_door_check after it has written its files. Returns the week's folder.
-export function archiveWeekly({ label, files, summary, rules }) {
+export function archiveWeekly({ label, files, summary, rules, inputs = [], startedBy }) {
   const date = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Athens" }); // YYYY-MM-DD
   const folderName = safe(`${date} ${label}`);
   const dir = path.join(projectDir(), folderName);
@@ -45,6 +48,7 @@ export function archiveWeekly({ label, files, summary, rules }) {
     to_do_in_bim: summary.stillToDoInBim ?? 0,
     folder: folderName,
   };
+  writeInputs(dir, inputs, startedBy);
   fs.writeFileSync(path.join(dir, "findings.json"), JSON.stringify({ project: projectName(), ...row, summary, ruleViolations: violations }, null, 2));
 
   // history.csv: one row per check; running the same week again replaces its row
@@ -56,9 +60,47 @@ export function archiveWeekly({ label, files, summary, rules }) {
   return dir;
 }
 
+// inputs.md: what was received. Exactly which files were checked (a fingerprint proves the version) and who started the check.
+function writeInputs(dir, inputs, startedBy) {
+  const when = new Date().toLocaleString("en-GB", { timeZone: "Europe/Athens", dateStyle: "medium", timeStyle: "short" });
+  const out = [
+    `# Inputs · ${projectName()} · ${path.basename(dir)}`, "",
+    `**Checked on:** ${when} (Athens time)  `,
+    `**Started by:** ${startedBy || "Not recorded"}`, "",
+    "| File | Role | Last changed | Size | Fingerprint (SHA-256) |", "|---|---|---|---|---|",
+  ];
+  for (const [role, file] of inputs) {
+    if (!file || !fs.existsSync(file)) { out.push(`| ${path.basename(String(file || "?"))} | ${role} | missing | | |`); continue; }
+    const st = fs.statSync(file);
+    const hash = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+    const changed = st.mtime.toLocaleString("en-GB", { timeZone: "Europe/Athens", dateStyle: "medium", timeStyle: "short" });
+    const size = st.size < 1048576 ? Math.round(st.size / 1024) + " KB" : (st.size / 1048576).toFixed(1) + " MB";
+    out.push(`| ${path.basename(file)} | ${role} | ${changed} | ${size} | \`${hash.slice(0, 16)}\` |`);
+  }
+  out.push("", "The fingerprint changes if even one cell of the file changes, so it shows exactly which version was checked.",
+    "Who sent each file is not recorded yet: files arrive in the input folder by hand or from a shared folder.", "");
+  fs.writeFileSync(path.join(dir, "inputs.md"), out.join("\n"));
+}
+
 // The agent's final report goes next to the week's files.
 export function saveReport(dir, text) {
   if (dir && text && fs.existsSync(dir)) fs.writeFileSync(path.join(dir, "report.md"), String(text));
+}
+
+// notify_teams calls this after sending: one section per send, appended, so re-sends are kept too.
+export function logNotifications(dir, results, messages) {
+  if (!dir || !fs.existsSync(dir)) return null;
+  const when = new Date().toLocaleString("en-GB", { timeZone: "Europe/Athens", dateStyle: "medium", timeStyle: "short" });
+  const file = path.join(dir, "notifications.md");
+  const out = [fs.existsSync(file) ? "" : `# Notifications · ${projectName()} · ${path.basename(dir)}\n`, `## Sent on ${when} (Athens time)\n`];
+  out.push("| Team | Items | Critical | Sent via | Errors |", "|---|---|---|---|---|");
+  for (const r of results) out.push(`| ${r.team} | ${r.items} | ${r.critical} | ${r.sent.join(", ") || "not sent"} | ${r.errors.join("; ").replace(/\|/g, "/") || ""} |`);
+  for (const r of results) {
+    if (!messages[r.team]) continue;
+    out.push("", `### ${r.team}${r.sent.length ? "" : " (not sent)"}`, "", "```", messages[r.team], "```");
+  }
+  fs.appendFileSync(file, out.join("\n") + "\n\n");
+  return file;
 }
 
 // For the page: every week of the project, newest first, with its numbers and files.

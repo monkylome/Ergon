@@ -61,7 +61,10 @@
     #filesPanel .archive th:first-child, #filesPanel .archive td:first-child,
     #filesPanel .archive th:nth-child(2), #filesPanel .archive td:nth-child(2) { text-align:left; }
     #filesPanel .archive td.red { color: var(--err); font-weight:700; }
-    #filesPanel .archive a { color: var(--accent); text-decoration:none; margin-left:6px; }
+    #filesPanel .archive a { color: var(--accent); text-decoration:none; }
+    #filesPanel .archive a:hover { text-decoration:underline; }
+    #filesPanel .archive .files { text-align:left; white-space:normal; padding-left:16px; }
+    #filesPanel .archive td.files { display:flex; flex-wrap:wrap; gap:2px 10px; }
     @media (max-width: 640px) { #filesPanel { grid-template-columns: 1fr; } }
     #memPanel { margin-top:12px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font-size:13px; }
     #memPanel h3 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:12px 0 4px; }
@@ -70,7 +73,10 @@
     #memPanel .actions { margin-top:10px; display:flex; gap:6px; }
     .note { color: var(--dim); font-size: 13px; margin-top: 8px; }
     .feedback { border-left-color: var(--ok); }
-    #days label { display:inline-flex; align-items:center; gap:3px; margin-right:6px; color:var(--text); }
+    #days { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
+    #days label { display:inline-flex; align-items:center; gap:4px; color:var(--text); cursor:pointer; }
+    #days input { flex:none; min-width:0; width:auto; padding:0; margin:0; }
+    #schedTime { flex:none; min-width:0; width:auto; }
     #statusRow { color: var(--dim); }
     #statusRow b { color: var(--text); font-weight:600; }
     .feedback .fb { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:4px; }
@@ -192,7 +198,7 @@
         noNewTitle: "No new data", runAnyway: "Run anyway", runsOn: "Schedule:", save: "Save", off: "Turn off",
         days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], noSchedule: "No schedule",
         every: "Every", at: "at", next: "Next run", lastRun: "Last run", never: "never",
-        newData: "New data since last run", noNew: "No new data since last run", lastNote: "Last check",
+        newData: "new since last run", noNew: "nothing new since last run", lastNote: "Last check",
         pickDay: "Pick at least one day."
       },
     };
@@ -298,7 +304,7 @@
     const ARCHIVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/></svg>';
     const ICONS = { xlsx: "📗", xls: "📗", csv: "🧾", md: "📄", txt: "📄", json: "🗂️", pdf: "📕" };
     const fmtSize = (b) => b < 1024 ? b + " B" : b < 1048576 ? Math.round(b / 1024) + " KB" : (b / 1048576).toFixed(1) + " MB";
-    const fmtTime = (ms) => new Date(ms).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    const fmtTime = (ms) => new Date(ms).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
     async function loadFiles() {
       let data;
       try { data = await (await fetch("/files")).json(); } catch { return; }
@@ -346,17 +352,18 @@
         const cols = [["date", "Date"], ["check", "Check"], ["done", "✓ Done"], ["wrong_value", "✗ Wrong"], ["not_done", "⏳ Not done"], ["unexpected", "⚠ Unexpected"], ["rule_violations", "⛔ Rules"], ["life_safety", "🔴 Life"]];
         const hr = document.createElement("tr");
         for (const [, label] of cols) hr.append(Object.assign(document.createElement("th"), { textContent: label }));
-        hr.append(Object.assign(document.createElement("th"), { textContent: "⬇ Files" }));
+        hr.append(Object.assign(document.createElement("th"), { textContent: "⬇ Files", className: "files" }));
         tb.append(hr);
         for (const w of arch.weeks) {
           const tr = document.createElement("tr");
           for (const [k] of cols) {
-            const short = k === "check" ? ((String(w.check).match(/W\d+/g) || []).pop() || w.check) : w[k];
+            const short = k === "check" ? ((String(w.check).match(/W\d+/g) || []).pop() || w.check)
+              : k === "date" ? new Date(w.date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : w[k];
             const td = Object.assign(document.createElement("td"), { textContent: short ?? "", title: k === "check" ? w.check : "" });
             if (k === "life_safety" && Number(w[k]) > 0) td.className = "red";
             tr.append(td);
           }
-          const files = document.createElement("td");
+          const files = Object.assign(document.createElement("td"), { className: "files" });
           const link = (name, label) => {
             const a = document.createElement("a");
             a.href = "/reports/file?week=" + encodeURIComponent(w.folder) + "&name=" + encodeURIComponent(name);
@@ -368,6 +375,8 @@
             if (f.endsWith(".xlsx")) link(f, "xlsx");
             else if (f.endsWith(".csv")) link(f, "csv");
             else if (f === "report.md") link(f, "report");
+            else if (f === "notifications.md") link(f, "sent");
+            else if (f === "inputs.md") link(f, "inputs");
           }
           tr.append(files);
           tb.append(tr);
@@ -445,7 +454,7 @@
       l.append(c, document.createTextNode(t("days")[d]));
       daysBox.append(l);
     });
-    const fmt = (iso) => iso ? new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : t("never");
+    const fmt = (iso) => iso ? new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }) : t("never");
 
     async function loadStatus() {
       const jobId = jobs.find((j) => j.id === jobSel.value)?.id;
@@ -457,16 +466,20 @@
       daysBox.querySelectorAll("input").forEach((c) => (c.checked = !!st.schedule?.days.includes(Number(c.value))));
       document.getElementById("schedTime").value = st.schedule?.time || "07:00";
       const sched = st.schedule
-        ? `${t("every")} ${ORDER.filter((d) => st.schedule.days.includes(d)).map((d) => t("days")[d]).join(", ")} ${t("at")} ${st.schedule.time} · ${t("next")}: ${fmt(st.next)}`
+        ? `${t("every")} ${ORDER.filter((d) => st.schedule.days.includes(d)).map((d) => t("days")[d]).join(", ")} ${t("at")} ${st.schedule.time}`
         : t("noSchedule");
       const data = st.blocked ? st.blocked : st.hasNewData ? t("newData") : t("noNew");
       statusRow.replaceChildren();
-      const parts = [["⏰", sched], ["🕘", `${t("lastRun")}: ${fmt(st.lastRun)}`], ["📂", data]];
-      if (st.last && st.last.kind !== "run") parts.push(["📝", `${t("lastNote")} (${fmt(st.last.date)}): ${st.last.summary}`]);
-      parts.forEach(([icon, text]) => {
+      const parts = [["Runs", sched]];
+      if (st.schedule) parts.push([t("next"), fmt(st.next)]);
+      parts.push([t("lastRun"), fmt(st.lastRun)], ["Data", data]);
+      if (st.last && st.last.kind !== "run") parts.push([t("lastNote"), `${fmt(st.last.date)}: ${st.last.summary}`]);
+      parts.forEach(([label, text]) => {
         const span = document.createElement("span");
-        span.textContent = `${icon} ${text}`;
-        span.style.marginRight = "12px";
+        const b = document.createElement("span"); b.textContent = label + ": ";
+        const v = document.createElement("span"); v.textContent = text; v.style.color = "var(--text)";
+        span.append(b, v);
+        span.style.marginRight = "18px";
         statusRow.append(span);
       });
     }
@@ -618,7 +631,7 @@
         if (ev.type === "run") runId = ev.runId;
         if (ev.type === "start") {
           const chosen = document.querySelector(".brain button.sel");
-          add("start", ev.goal + (chosen ? "\n" + t("brain") + " " + chosen.textContent : ""));
+          add("start", String(ev.goal).replace(/\n+\(Today's date:[\s\S]*$/, "") + (chosen ? "\n" + t("brain") + " " + chosen.textContent : ""));
           return;
         }
         if (ev.type === "question") showQuestions(ev.questions);

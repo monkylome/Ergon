@@ -2,9 +2,9 @@
 
 **An AI agent for construction teams. Its first specialisation: the weekly door check on large projects, so the door manager doesn't have to do it by hand.**
 
-*«Έργον» is ancient Greek for «work».* · Athens AI Hackathon, 14–15 Nov 2026 · Track: Voice & Enterprise Agents
+*«Έργον» is ancient Greek for «work».* · Hackathon AI Summit, Athens 2026 (14–15 Nov)
 
-▶ **Demo video (3 min):** YOUTUBE_LINK_HERE
+▶ **Demo video (1 min):** YOUTUBE_LINK_HERE
 
 ---
 
@@ -30,7 +30,7 @@ At 9:00 Ergon notices a new file in the folder and gets to work. By the time you
 - **Every door is checked against simple rules,** even doors nobody touched. For example, *"a fire door needs a door closer"*. In the demo it even finds three mistakes in the manager's own list.
 - **Each team gets only its own part on their phone.** The fire consultant gets the fire issues; the electricians get the access-control issues. Nobody has to read 5,000 rows.
 - **The Excel file is ready,** with every change coloured, plus a list of exactly what to fix in the 3D model.
-- **Every week is kept.** Each check's report, Excel and numbers are saved per project in `reports/<project>/`, with a history table you can open from the page (📁 Files → Reports archive). Set the project name with `PROJECT_NAME` in `.env`.
+- **Every week is kept.** Each check's report, Excel, numbers and the exact message each team received (who, when, which channel), and exactly which files were checked (with a fingerprint) and who started the check, are saved per project in `reports/<project>/`, with a history table you can open from the page (📁 Files → Reports archive). Set the project name with `PROJECT_NAME` in `.env`.
 
 If Ergon isn't sure about something, it **asks you on your phone** with two buttons, the way a good colleague would. If you don't answer in 30 minutes, it picks the safe option and says so.
 

@@ -10,6 +10,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { runAgent } from "./agent.js";
+import { mdToHtml } from "./mdview.js";
 import { listProviders } from "./llm.js";
 import * as memory from "./memory.js";
 import { runJob, runDueJobs, jobStatus, setSchedule } from "./scheduler.js";
@@ -64,6 +65,10 @@ const server = http.createServer(async (req, res) => {
     try {
       if (!type || !week) throw new Error("bad");
       const data = await fs.readFile(path.join(projectDir(), week, name));
+      if (path.extname(name).toLowerCase() === ".md") {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        return res.end(mdToHtml(data.toString("utf8"), `${name.replace(/\.md$/, "")} · ${week}`));
+      }
       res.writeHead(200, { "content-type": type, ...(![".md", ".json"].includes(path.extname(name)) && { "content-disposition": `attachment; filename="${name}"` }) });
       res.end(data);
     } catch { res.writeHead(404); res.end("Not found"); }

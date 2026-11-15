@@ -10,7 +10,7 @@ import { loadSchedule, compare, reconcile } from "./diff.js";
 import { compareReport, weeklyReport, compareSummary, weeklySummary, revitCsv } from "./report.js";
 import { checkRules, rulesSummary, addRule, disableRule } from "./rules.js";
 import { readColumnConfig, updateColumnConfig } from "./config.js";
-import { saveLastCheck, notifyTeams } from "./notify.js";
+import { saveLastCheck, readLastCheck, notifyTeams } from "./notify.js";
 import { archiveWeekly, saveReport, projectName } from "./archive.js";
 
 const INPUT_DIR = path.resolve("input");
@@ -119,7 +119,9 @@ export const doorTools = [
       });
       // Reports archive: this week's files, findings and (at the end of the run) Ergon's report, per project
       const summary = weeklySummary(W);
-      const archived = archiveWeekly({ label: stem(c), files: [path.join(OUTPUT_DIR, name), path.join(OUTPUT_DIR, csv)], summary, rules });
+      const archived = archiveWeekly({ label: stem(c), files: [path.join(OUTPUT_DIR, name), path.join(OUTPUT_DIR, csv)], summary, rules,
+        inputs: [["Last week's BIM export", p], ["This week's BIM export", c], ["Target (the correct schedule)", t]], startedBy: ctx.startedBy });
+      saveLastCheck({ ...readLastCheck(), archiveDir: archived }); // notify_teams logs what it sent into this folder
       ctx.onFinish = (text) => saveReport(archived, text);
       return `Check Excel saved: output/${name}\n` +
         `Archived for project "${projectName()}" in reports/${projectName()}/${path.basename(archived)}/ (history.csv keeps one row per week)\n` +

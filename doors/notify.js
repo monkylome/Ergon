@@ -11,6 +11,7 @@ import tls from "node:tls";
 import net from "node:net";
 import { compactFull } from "./diff.js";
 import { sendTelegram, telegramChats } from "../telegram.js";
+import { logNotifications } from "./archive.js";
 
 const TEAMS_FILE = path.resolve("teams.json");
 const LAST_CHECK = path.resolve("output", "last_check.json");
@@ -219,6 +220,7 @@ export async function notifyTeams({ send = false } = {}) {
   const teams = readTeams();
   const groups = groupByTeam(check, teams);
   const report = [];
+  const messages = {};
   for (const g of groups) {
     const text = buildMessage(g, check);
     const count = g.items.length + g.doors.length;
@@ -228,6 +230,7 @@ export async function notifyTeams({ send = false } = {}) {
     if (g.team.agent) channels.push("agent");
     const entry = { team: g.team.name, items: count, critical: g.items.filter((x) => x.critical).length, channels, sent: [], errors: [] };
     if (send && (count > 0 || g.team.sendEmpty)) {
+      messages[g.team.name] = text;
       if (g.team.telegram) {
         try { await sendTelegram(g.team.telegram, text, g.team.attach === false ? null : check.report); entry.sent.push("telegram"); }
         catch (e) { entry.errors.push(e.message); }
@@ -249,5 +252,6 @@ export async function notifyTeams({ send = false } = {}) {
     if (!send) entry.preview = text.split("\n").slice(0, 8).join("\n");
     report.push(entry);
   }
+  if (send && check.archiveDir) logNotifications(check.archiveDir, report, messages);
   return report;
 }

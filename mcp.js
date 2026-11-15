@@ -35,11 +35,14 @@ const send = (msg) => process.stdout.write(JSON.stringify(msg) + "\n");
 const reply = (id, result) => send({ jsonrpc: "2.0", id, result });
 const fail = (id, code, message) => send({ jsonrpc: "2.0", id, error: { code, message } });
 
+let clientName = ""; // set by "initialize": the agent that connected to Ergon
+
 async function handle(msg) {
   const { id, method, params = {} } = msg;
   const isRequest = id !== undefined && id !== null;
   switch (method) {
     case "initialize":
+      clientName = [params.clientInfo?.name, params.clientInfo?.version].filter(Boolean).join(" ");
       return reply(id, {
         protocolVersion: params.protocolVersion || "2025-06-18",
         capabilities: { tools: { listChanged: false } },
@@ -62,7 +65,7 @@ async function handle(msg) {
       const tool = tools.find((t) => t.name === params.name);
       if (!tool) return fail(id, -32602, `Unknown tool: ${params.name}`);
       try {
-        const text = String(await tool.run(params.arguments || {}, {}));
+        const text = String(await tool.run(params.arguments || {}, { startedBy: `An agent over MCP${clientName ? ` (${clientName})` : ""}` }));
         return reply(id, { content: [{ type: "text", text }], isError: false });
       } catch (err) {
         // Σφάλμα εργαλείου: το επιστρέφουμε ως αποτέλεσμα, ώστε ο agent να το δει και να προσαρμοστεί

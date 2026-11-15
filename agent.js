@@ -68,7 +68,7 @@ CHECK BEFORE YOU FINISH:
 //      (ή null αν δεν απάντησε εγκαίρως). Αν λείπει, το Ergon δουλεύει χωρίς ερωτήσεις.
 export async function runAgent(goal, onEvent = () => {}, { ask, provider, jobId, trigger = "manual" } = {}) {
   const history = [{ role: "user", text: goal }];
-  const ctx = { jobId };
+  const ctx = { jobId, startedBy: trigger === "schedule" ? "Schedule (automatic run)" : jobId ? "The page (a person pressed Start)" : "The page (one-off task)" };
   // Η μνήμη και το playbook φορτώνονται ΜΙΑ φορά στην αρχή, μαζί με τις οδηγίες.
   const memoryContext = await buildContext(jobId);
   const system = memoryContext ? `${SYSTEM_PROMPT}\n\n${memoryContext}` : SYSTEM_PROMPT;
