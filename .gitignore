@@ -1,0 +1,10 @@
+.env
+output
+.DS_Store
+memory
+jobs
+input
+doors/ground_truth.json
+teams.json
+doors/demo/
+reports/

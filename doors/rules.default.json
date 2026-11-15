@@ -1,0 +1,112 @@
+{
+  "_help": "The rules checked on every door. For your own project's rules, don't edit here: add them to memory/schedule-rules.json (or ask Ergon to, with add_check_rule). In that file, \"disabled\": [\"id\"] turns a rule off.",
+  "rules": [
+    {
+      "id": "fire-needs-smoke",
+      "title": "Fire door 60/90 must be a smoke door",
+      "critical": true,
+      "if": {
+        "column": "FIRE RATING (MIN.)",
+        "in": [
+          "60",
+          "90",
+          "120"
+        ]
+      },
+      "then": {
+        "column": "SMOKE DOOR",
+        "equals": "YES"
+      }
+    },
+    {
+      "id": "fire-needs-closer",
+      "title": "Fire door must have a door closer",
+      "critical": true,
+      "if": {
+        "column": "FIRE RATING (MIN.)",
+        "notEmpty": true
+      },
+      "then": {
+        "column": "DOOR CLOSER_txt",
+        "equals": "YES"
+      }
+    },
+    {
+      "id": "fire-detail-suffix",
+      "title": "Fire door type detail should end in .f",
+      "if": {
+        "column": "FIRE RATING (MIN.)",
+        "notEmpty": true
+      },
+      "then": {
+        "column": "DOOR TYPE DETAIL DRAWING",
+        "endsWith": ".f"
+      }
+    },
+    {
+      "id": "clear-width",
+      "title": "Clear width = structural width − 80",
+      "critical": true,
+      "if": {
+        "column": "STRUCTURAL WIDTH (mm)",
+        "notEmpty": true
+      },
+      "then": {
+        "column": "DOOR WIDTH (mm)",
+        "equalsColumn": "STRUCTURAL WIDTH (mm)",
+        "offset": -80
+      }
+    },
+    {
+      "id": "clear-height",
+      "title": "Clear height = structural height − 40",
+      "if": {
+        "column": "STRUCTURAL HEIGHT (mm)",
+        "notEmpty": true
+      },
+      "then": {
+        "column": "DOOR HEIGHT (mm)",
+        "equalsColumn": "STRUCTURAL HEIGHT (mm)",
+        "offset": -40
+      }
+    },
+    {
+      "id": "pushbar-needs-panic",
+      "title": "Push bar handle requires Panic Bar = YES",
+      "critical": true,
+      "if": {
+        "column": "HANDLE TYPE (Secure Side)",
+        "equals": "PUSH BAR"
+      },
+      "then": {
+        "column": "Panic Bar",
+        "equals": "YES"
+      }
+    },
+    {
+      "id": "panic-needs-pushbar",
+      "title": "Panic Bar requires a PUSH BAR handle",
+      "critical": true,
+      "if": {
+        "column": "Panic Bar",
+        "equals": "YES"
+      },
+      "then": {
+        "column": "HANDLE TYPE (Secure Side)",
+        "equals": "PUSH BAR"
+      }
+    },
+    {
+      "id": "double-flush-bolt",
+      "title": "Double door needs a flush bolt",
+      "if": {
+        "column": "MODEL",
+        "equals": "DOUBLE"
+      },
+      "then": {
+        "column": "Flush Bolt",
+        "equals": "YES"
+      }
+    }
+  ]
+}

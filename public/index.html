@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ergon</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M4 20V4h16v12H8V8h8v4' stroke='%237c9cff' stroke-width='2.2' stroke-linecap='square'/%3E%3Ccircle cx='12' cy='12' r='1.6' fill='%235fd19b'/%3E%3C/svg%3E" />
+  <style>
+    :root { --bg:#0e1116; --card:#171b22; --line:#262c36; --text:#e6e8eb; --dim:#8b93a1;
+            --accent:#7c9cff; --tool:#f2b45c; --ask:#c792ea; --ok:#5fd19b; --err:#ff6b6b; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); }
+    main { max-width: 760px; margin: 0 auto; padding: 48px 20px; }
+    h1 { font-size: 34px; margin: 0 0 6px; display:flex; align-items:center; gap:6px; letter-spacing:-.01em; }
+    h1 svg { width:37px; height:37px; flex:none; margin-right:-3px; position:relative; top:1px; }
+    .top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+    p.sub { color: var(--dim); margin: 0 0 24px; font-size:17px; }
+    form { display:flex; gap:8px; align-items:stretch; }
+    /* Το κουμπί Start: ένα γρανάζι, ψηλό όσο το πλαίσιο· γυρίζει όσο δουλεύει το Ergon. */
+    #go { flex:none; width:88px; padding:0; display:grid; place-items:center; border-radius:10px; }
+    #go .gear { width:46px; height:46px; fill:#0b0e14; transition: transform .3s ease; }
+    #go:hover:not(:disabled) .gear { transform: rotate(36deg); }
+    #go:disabled { opacity:1; cursor:progress; background: color-mix(in srgb, var(--accent) 70%, var(--card)); }
+    #go:disabled .gear { animation: spin 2.4s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    /* Το πεδίο του στόχου: πολλές γραμμές, μεγαλώνει μόνο του με το κείμενο. Enter = Start, Shift+Enter = νέα γραμμή. */
+    #goal { flex:1; padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:var(--card);
+            color:var(--text); font: inherit; font-size:15px; line-height:1.45; min-height:84px; max-height:320px;
+            resize:vertical; overflow-y:auto; }
+    input { flex:1; padding:12px 14px; border-radius:10px; border:1px solid var(--line);
+            background:var(--card); color:var(--text); font-size:15px; }
+    button { padding:12px 18px; border:0; border-radius:10px; background:var(--accent);
+             color:#0b0e14; font-weight:600; cursor:pointer; }
+    button:disabled { opacity:.5; cursor:wait; }
+    .brain { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:12px; font-size:13px; color:var(--dim); }
+    .brain button { background:transparent; color:var(--text); border:1px solid var(--line); padding:6px 12px; font-weight:500; font-size:13px; }
+    .brain button.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+    .brain button:disabled { opacity:.4; cursor:not-allowed; }
+    .brain .why { width:100%; min-height:1em; }
+    .row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; font-size:13px; color:var(--dim); }
+    .row select, .row input { padding:6px 10px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--text); font-size:13px; }
+    .row input { flex:1; min-width:160px; }
+    .small { background:transparent; color:var(--text); border:1px solid var(--line); padding:6px 12px; font-weight:500; font-size:13px; }
+    .hidden { display:none !important; }
+    #filesPanel { margin-top:12px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font-size:13px;
+                  display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:16px; }
+    #filesPanel.hidden { display:none; }
+    #filesPanel h3 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 6px; display:flex; justify-content:space-between; }
+    #filesPanel h3 .ttl { display:flex; align-items:center; gap:7px; }
+    #filesPanel h3 svg { width:20px; height:20px; flex:none; color: var(--accent); }
+    #filesPanel .f { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:8px; color:var(--text); text-decoration:none; }
+    #filesPanel a.f:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+    #filesPanel .f .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #filesPanel .f .meta { color:var(--dim); font-size:12px; white-space:nowrap; }
+    #filesPanel .f.fresh .nm::after { content:" new"; color:var(--ok); font-size:11px; }
+    #filesPanel .empty { color:var(--dim); padding:6px 8px; }
+    #filesPanel .archive { grid-column: 1 / -1; border-top:1px solid var(--line); padding-top:12px; overflow-x:auto; }
+    #filesPanel .archive table { width:100%; border-collapse:collapse; font-size:13px; }
+    #filesPanel .archive th { text-align:right; color:var(--dim); font-weight:500; font-size:12px; padding:4px 6px; border-bottom:1px solid var(--line); white-space:nowrap; }
+    #filesPanel .archive td { text-align:right; padding:6px; border-bottom:1px solid var(--line); white-space:nowrap; }
+    #filesPanel .archive th:first-child, #filesPanel .archive td:first-child,
+    #filesPanel .archive th:nth-child(2), #filesPanel .archive td:nth-child(2) { text-align:left; }
+    #filesPanel .archive td.red { color: var(--err); font-weight:700; }
+    #filesPanel .archive a { color: var(--accent); text-decoration:none; margin-left:6px; }
+    @media (max-width: 640px) { #filesPanel { grid-template-columns: 1fr; } }
+    #memPanel { margin-top:12px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font-size:13px; }
+    #memPanel h3 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:12px 0 4px; }
+    #memPanel h3:first-child { margin-top:0; }
+    #memPanel pre { white-space:pre-wrap; margin:0; font-family: ui-monospace, monospace; font-size:12px; max-height:240px; overflow:auto; }
+    #memPanel .actions { margin-top:10px; display:flex; gap:6px; }
+    .note { color: var(--dim); font-size: 13px; margin-top: 8px; }
+    .feedback { border-left-color: var(--ok); }
+    #days label { display:inline-flex; align-items:center; gap:3px; margin-right:6px; color:var(--text); }
+    #statusRow { color: var(--dim); }
+    #statusRow b { color: var(--text); font-weight:600; }
+    .feedback .fb { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:4px; }
+    .feedback .fb input { flex:1; min-width:180px; padding:8px 10px; font-size:14px; }
+    .feedback .fb button.sel { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, transparent); }
+    #log { margin-top:28px; display:flex; flex-direction:column; gap:10px; }
+    .ev { background:var(--card); border:1px solid var(--line); border-left:3px solid var(--dim);
+          border-radius:10px; padding:12px 14px; white-space:pre-wrap; animation: in .25s ease; }
+    .ev .label { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin-bottom:4px; }
+    .thought { border-left-color: var(--accent); }
+    .tool_call { border-left-color: var(--tool); font-family: ui-monospace, monospace; font-size:13px; }
+    .tool_result { border-left-color: var(--line); color: var(--dim); font-size:13px; }
+    .card { border-left-color: var(--ok); white-space: normal; }
+    .card .tiles { display:grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap:8px; margin:6px 0 10px; }
+    .card .tile { border:1px solid var(--line); border-radius:10px; padding:10px; }
+    .card .tile .n { font-size:26px; font-weight:700; line-height:1.1; }
+    .card .tile .t { font-size:12px; color:var(--dim); margin-top:2px; }
+    .card .tile.red { border-color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); }
+    .card .tile.amber { border-color: var(--tool); }
+    .card .tile.green { border-color: var(--ok); }
+    .card .stop { border:1px solid var(--err); border-radius:10px; padding:10px 12px; margin:8px 0; background: color-mix(in srgb, var(--err) 10%, transparent); }
+    .card .stop b { color: var(--err); }
+    .card .stop div { font-family: ui-monospace, monospace; font-size:13px; margin-top:4px; }
+    .card .dl { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .card .dl a { text-decoration:none; border:1px solid var(--accent); color:var(--text); border-radius:8px; padding:6px 12px; font-size:13px; }
+    .card table { border-collapse: collapse; font-size:13px; margin-top:4px; }
+    .card td, .card th { border-bottom:1px solid var(--line); padding:4px 10px 4px 0; text-align:left; }
+    .done { border-left-color: var(--ok); }
+    .error { border-left-color: var(--err); color: var(--err); }
+    .question { border-left-color: var(--ask); white-space: normal; }
+    .question .q { margin: 10px 0 6px; font-weight: 600; }
+    .question .q:first-of-type { margin-top: 2px; }
+    .opts { display:flex; flex-wrap:wrap; gap:6px; }
+    .opt { background: transparent; color: var(--text); border:1px solid var(--line); font-weight:500; padding:8px 12px; }
+    .opt.rec { border-color: var(--ask); }
+    .opt.sel { background: var(--ask); color:#0b0e14; border-color: var(--ask); }
+    .opt small { opacity:.75; margin-left:4px; }
+    .question input.other { width:100%; margin-top:6px; padding:8px 10px; font-size:14px; }
+    .question .send { margin-top:12px; background: var(--ask); }
+    .question .note { color: var(--dim); font-size: 13px; margin-top: 8px; }
+    @keyframes in { from { opacity:0; transform: translateY(4px); } to { opacity:1; transform:none; } }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="top">
+    <h1>
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M4 20V4h16v12H8V8h8v4" style="stroke:var(--accent)" stroke-width="2" stroke-linecap="square"/>
+        <circle cx="12" cy="12" r="1.6" style="fill:var(--ok)"/>
+      </svg>
+      Ergon
+    </h1>
+    </div>
+    <p class="sub" data-i18n="sub"></p>
+    <form id="f">
+      <textarea id="goal" rows="3" data-i18n-ph="placeholder" autofocus></textarea>
+      <button id="go" title="Start" aria-label="Start"><svg class="gear" viewBox="0 0 48 48" aria-hidden="true"><path fill-rule="evenodd" d="M24.00,6.50 L25.22,6.54 L27.13,1.72 L31.99,2.97 L31.34,8.11 L35.25,10.59 L36.16,11.41 L40.72,8.94 L43.64,13.02 L39.83,16.55 L41.23,20.96 L41.40,22.17 L46.49,23.21 L46.10,28.22 L40.92,28.47 L39.16,32.75 L38.51,33.79 L41.73,37.85 L38.22,41.44 L34.09,38.30 L29.99,40.44 L28.82,40.82 L28.68,46.01 L23.69,46.50 L22.54,41.44 L18.01,40.44 L16.88,39.99 L13.44,43.87 L9.30,41.03 L11.67,36.42 L8.84,32.75 L8.27,31.67 L3.14,32.43 L1.79,27.60 L6.57,25.59 L6.77,20.96 L7.02,19.77 L2.60,17.05 L4.67,12.48 L9.63,14.01 L12.75,10.59 L13.71,9.84 L12.08,4.92 L16.60,2.75 L19.41,7.11 Z M24,16.5 a7.5,7.5 0 1,0 0.01,0 Z"/><path d="M24,21 a3,3 0 1,0 0.01,0 Z"/></svg></button>
+    </form>
+    <div class="brain" id="brain"><span data-i18n="brain"></span><span class="why" id="why"></span></div>
+    <div class="row" id="jobRow">
+      <span data-i18n="job"></span>
+      <select id="jobSel"></select>
+      <button type="button" class="small" id="memBtn" data-i18n="memory"></button>
+      <button type="button" class="small" id="filesBtn">📁 Files</button>
+    </div>
+    <div class="row hidden" id="newJobRow">
+      <input id="jobName" data-i18n-ph="jobName" />
+      <button type="button" class="small" id="jobCreate" data-i18n="create"></button>
+      <span id="jobMsg"></span>
+    </div>
+    <div class="row hidden" id="statusRow"></div>
+    <div class="row hidden" id="schedRow">
+      <span data-i18n="runsOn"></span>
+      <span id="days"></span>
+      <input type="time" id="schedTime" value="07:00" style="flex:none" />
+      <button type="button" class="small" id="schedSave" data-i18n="save"></button>
+      <button type="button" class="small" id="schedOff" data-i18n="off"></button>
+    </div>
+    <div id="memPanel" class="hidden"></div>
+    <div id="filesPanel" class="hidden"></div>
+    <div id="log"></div>
+  </main>
+
+  <script>
+    const log = document.getElementById("log");
+    const btn = document.getElementById("go");
+
+    // Τα κείμενα της σελίδας. Το Ergon απαντάει πάντα στη γλώσσα του στόχου.
+    const TEXT = {
+      en: {
+        sub: "Give Ergon a goal.",
+        placeholder: "Ergon is ready. What's the goal?\ne.g. Run the weekly door check and notify the teams",
+        go: "Start", brain: "Brain:",
+        labels: { start: "Goal", thought: "Thinking", tool_call: "Tool", tool_result: "Result",
+                  done: "Done", error: "Error", question: "Questions before I start" },
+        where: { groq: "cloud", anthropic: "cloud", gemini: "cloud", ollama: "local", mock: "test" },
+        reasons: {
+          groq: "GROQ_API_KEY is missing from .env",
+          anthropic: "ANTHROPIC_API_KEY is missing from .env",
+          gemini: "GEMINI_API_KEY is missing from .env",
+          ollama: "Ollama is not running. It needs to be installed on a computer or server with enough memory.",
+        },
+        recommend: "(recommended)", other: "or type something else…", continue: "Continue",
+        timeout: "If you don't answer within 5 minutes, Ergon continues with its own suggestions.",
+        expired: "This question expired or was already answered.",
+        notSent: "The answer wasn't sent. Check that the server is running.",
+        answers: "Answers", byErgon: "(Ergon's suggestion)", finished: "Finished",
+        noProviders: "Couldn't load the options. Is the server running?",
+        job: "Job:", oneOff: "One-off task", newJob: "+ New recurring job…", jobName: "Job name, e.g. Weekly sales report",
+        create: "Create", needGoal: "Write the job's goal in the box above first.", memory: "Memory",
+        memGeneral: "General memory (all jobs)", memRules: "Your rules for this job (top priority)",
+        memPlaybook: "Playbook (how Ergon does this job)", memAnswers: "Saved answers", empty: "(empty)",
+        clearMem: "Clear general memory", resetPb: "Reset playbook", confirmClear: "Clear Ergon's general memory?",
+        confirmReset: "Reset this job's playbook? (The old version stays in the history folder.)",
+        fbTitle: "How did Ergon do?", fbPlaceholder: "Optional: what should it do differently next time?",
+        send: "Send", fbJob: "Saved as a rule for this job. Ergon will follow it next time.",
+        fbGeneral: "Saved to memory.", fbThanks: "Thanks!",
+        noNewTitle: "No new data", runAnyway: "Run anyway", runsOn: "Schedule:", save: "Save", off: "Turn off",
+        days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], noSchedule: "No schedule",
+        every: "Every", at: "at", next: "Next run", lastRun: "Last run", never: "never",
+        newData: "New data since last run", noNew: "No new data since last run", lastNote: "Last check",
+        pickDay: "Pick at least one day."
+      },
+    };
+    const t = (key) => TEXT.en[key];
+
+    document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
+    { const go = document.getElementById("go"); go.title = go.ariaLabel = t("go"); }
+    document.querySelectorAll("[data-i18n-ph]").forEach((el) => (el.placeholder = t(el.dataset.i18nPh)));
+    let runId = null;
+    let provider = null;
+
+    // Φορτώνει τους διαθέσιμους «εγκεφάλους» και φτιάχνει τα κουμπιά επιλογής.
+    // Όσοι δεν είναι διαθέσιμοι εμφανίζονται γκρι· στο πέρασμα του ποντικιού λένε γιατί.
+    async function loadProviders() {
+      const brain = document.getElementById("brain");
+      const why = document.getElementById("why");
+      try {
+        const data = await (await fetch("/providers")).json();
+        const buttons = data.providers.map((p) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = `${p.label} · ${t("where")[p.id] || p.where}${p.id === "ollama" ? " 🔒" : ""}`;
+          b.disabled = !p.available;
+          b.title = p.available ? "" : t("reasons")[p.id] || p.reason;
+          b.onclick = () => select(p, b);
+          b.onmouseenter = () => { why.textContent = p.available ? "" : t("reasons")[p.id] || p.reason; };
+          b.onmouseleave = () => { why.textContent = ""; };
+          return { p, b };
+        });
+        function select(p, b) {
+          provider = p.id;
+          buttons.forEach((x) => x.b.classList.toggle("sel", x.b === b));
+        }
+        buttons.forEach(({ b }) => brain.insertBefore(b, why));
+        const start = buttons.find((x) => x.p.id === provider && x.p.available) || buttons.find((x) => x.p.id === data.default && x.p.available) || buttons.find((x) => x.p.available);
+        if (start) select(start.p, start.b);
+      } catch {
+        why.textContent = t("noProviders");
+      }
+    }
+    loadProviders();
+
+    // ---------- Δουλειές (jobs) ----------
+    const jobSel = document.getElementById("jobSel");
+    const newJobRow = document.getElementById("newJobRow");
+    const memPanel = document.getElementById("memPanel");
+    const goalInput = document.getElementById("goal");
+    let jobs = [];
+
+    async function loadJobs(selectId) {
+      try { jobs = await (await fetch("/jobs")).json(); } catch { jobs = []; }
+      jobSel.replaceChildren();
+      const add = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; jobSel.append(o); };
+      add("", t("oneOff"));
+      jobs.forEach((j) => add(j.id, j.name));
+      add("__new", t("newJob"));
+      jobSel.value = selectId || "";
+      onJobChange();
+    }
+
+    function onJobChange() {
+      newJobRow.classList.toggle("hidden", jobSel.value !== "__new");
+      const job = jobs.find((j) => j.id === jobSel.value);
+      if (job) { goalInput.value = job.goal; goalInput.dispatchEvent(new Event("input")); }
+      if (!memPanel.classList.contains("hidden")) loadMemory();
+      loadStatus();
+    }
+    jobSel.onchange = onJobChange;
+
+    document.getElementById("jobCreate").onclick = async () => {
+      const name = document.getElementById("jobName").value.trim();
+      const goal = goalInput.value.trim();
+      const msg = document.getElementById("jobMsg");
+      if (!goal) { msg.textContent = t("needGoal"); return; }
+      if (!name) return;
+      const r = await fetch("/jobs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, goal }) });
+      const job = await r.json();
+      if (!r.ok) { msg.textContent = job.error || ""; return; }
+      document.getElementById("jobName").value = "";
+      msg.textContent = "";
+      await loadJobs(job.id);
+    };
+
+    // ---------- Πάνελ μνήμης: τι θυμάται το Ergon ----------
+    document.getElementById("memBtn").onclick = () => {
+      memPanel.classList.toggle("hidden");
+      if (!memPanel.classList.contains("hidden")) loadMemory();
+    };
+
+
+    // ---------- Πλαίσιο «Files»: τι βλέπει (input) και τι έφτιαξε (output) το Ergon ----------
+    const filesPanel = document.getElementById("filesPanel");
+    document.getElementById("filesBtn").onclick = () => {
+      filesPanel.classList.toggle("hidden");
+      if (!filesPanel.classList.contains("hidden")) loadFiles();
+    };
+    // Φάκελος με βελάκι: προς τα μέσα (input) / προς τα έξω (output). Ίδιο λιτό ύφος με το logo.
+    const FOLDER = '<path d="M3 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3 18z"/>';
+    const FOLDER_ICON = {
+      in: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FOLDER}<path d="M12 1.5v9.5"/><path d="M8.8 7.8 12 11l3.2-3.2"/></svg>`,
+      out: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FOLDER}<path d="M12 15V3"/><path d="M8.8 6.2 12 3l3.2 3.2"/></svg>`,
+    };
+    const ARCHIVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/></svg>';
+    const ICONS = { xlsx: "📗", xls: "📗", csv: "🧾", md: "📄", txt: "📄", json: "🗂️", pdf: "📕" };
+    const fmtSize = (b) => b < 1024 ? b + " B" : b < 1048576 ? Math.round(b / 1024) + " KB" : (b / 1048576).toFixed(1) + " MB";
+    const fmtTime = (ms) => new Date(ms).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    async function loadFiles() {
+      let data;
+      try { data = await (await fetch("/files")).json(); } catch { return; }
+      filesPanel.replaceChildren();
+      const col = (dir, title, files, downloadable) => {
+        const box = document.createElement("div");
+        const h = document.createElement("h3");
+        const left = document.createElement("span"); left.className = "ttl";
+        left.innerHTML = FOLDER_ICON[dir];
+        left.append(document.createTextNode(title));
+        h.append(left, Object.assign(document.createElement("span"), { textContent: files.length + " file" + (files.length === 1 ? "" : "s") }));
+        box.append(h);
+        if (!files.length) box.append(Object.assign(document.createElement("div"), { className: "empty", textContent: "(empty)" }));
+        for (const f of files) {
+          const ext = (f.name.split(".").pop() || "").toLowerCase();
+          const canGet = downloadable && ["xlsx", "csv", "md"].includes(ext);
+          const row = document.createElement(canGet ? "a" : "div");
+          row.className = "f" + (Date.now() - f.mtime < 10 * 60 * 1000 ? " fresh" : "");
+          if (canGet) { row.href = "/output/" + encodeURIComponent(f.name); if (ext !== "md") row.setAttribute("download", f.name); else row.target = "_blank"; }
+          row.title = f.name;
+          row.append(
+            Object.assign(document.createElement("span"), { textContent: ICONS[ext] || "📄" }),
+            Object.assign(document.createElement("span"), { className: "nm", textContent: f.name }),
+            Object.assign(document.createElement("span"), { className: "meta", textContent: fmtSize(f.size) + " · " + fmtTime(f.mtime) }),
+          );
+          box.append(row);
+        }
+        filesPanel.append(box);
+      };
+      col("in", "Input · what Ergon reads", data.input, false);
+      col("out", "Output · what Ergon made", data.output, true);
+
+      // Reports archive: one row per weekly check of the project, newest first
+      let arch = { project: "", weeks: [] };
+      try { arch = await (await fetch("/reports")).json(); } catch {}
+      const box = document.createElement("div"); box.className = "archive";
+      const h = document.createElement("h3");
+      const left = document.createElement("span"); left.className = "ttl";
+      left.innerHTML = ARCHIVE_ICON; left.append(document.createTextNode("Reports archive · " + (arch.project || "")));
+      h.append(left, Object.assign(document.createElement("span"), { textContent: arch.weeks.length + " check" + (arch.weeks.length === 1 ? "" : "s") }));
+      box.append(h);
+      if (!arch.weeks.length) box.append(Object.assign(document.createElement("div"), { className: "empty", textContent: "(no weekly checks yet: they are kept here after each run)" }));
+      else {
+        const tb = document.createElement("table");
+        const cols = [["date", "Date"], ["check", "Check"], ["done", "✓ Done"], ["wrong_value", "✗ Wrong"], ["not_done", "⏳ Not done"], ["unexpected", "⚠ Unexpected"], ["rule_violations", "⛔ Rules"], ["life_safety", "🔴 Life"]];
+        const hr = document.createElement("tr");
+        for (const [, label] of cols) hr.append(Object.assign(document.createElement("th"), { textContent: label }));
+        hr.append(Object.assign(document.createElement("th"), { textContent: "⬇ Files" }));
+        tb.append(hr);
+        for (const w of arch.weeks) {
+          const tr = document.createElement("tr");
+          for (const [k] of cols) {
+            const short = k === "check" ? ((String(w.check).match(/W\d+/g) || []).pop() || w.check) : w[k];
+            const td = Object.assign(document.createElement("td"), { textContent: short ?? "", title: k === "check" ? w.check : "" });
+            if (k === "life_safety" && Number(w[k]) > 0) td.className = "red";
+            tr.append(td);
+          }
+          const files = document.createElement("td");
+          const link = (name, label) => {
+            const a = document.createElement("a");
+            a.href = "/reports/file?week=" + encodeURIComponent(w.folder) + "&name=" + encodeURIComponent(name);
+            a.textContent = label;
+            if (name.endsWith(".md")) a.target = "_blank"; else a.setAttribute("download", name);
+            files.append(a);
+          };
+          for (const f of w.files || []) {
+            if (f.endsWith(".xlsx")) link(f, "xlsx");
+            else if (f.endsWith(".csv")) link(f, "csv");
+            else if (f === "report.md") link(f, "report");
+          }
+          tr.append(files);
+          tb.append(tr);
+        }
+        box.append(tb);
+      }
+      filesPanel.append(box);
+    }
+
+    async function loadMemory() {
+      const jobId = jobs.find((j) => j.id === jobSel.value)?.id;
+      const data = await (await fetch("/memory" + (jobId ? "?job=" + jobId : ""))).json();
+      memPanel.replaceChildren();
+      const section = (title, text) => {
+        const h = document.createElement("h3"); h.textContent = title;
+        const pre = document.createElement("pre"); pre.textContent = (text || "").trim() || t("empty");
+        memPanel.append(h, pre);
+      };
+      if (jobId) {
+        section(t("memRules"), data.rules);
+        section(t("memPlaybook"), data.playbook);
+        section(t("memAnswers"), Object.entries(data.answers || {}).map(([q, a]) => `${q} → ${a}`).join("\n"));
+      }
+      section(t("memGeneral"), data.memory);
+      const actions = document.createElement("div"); actions.className = "actions";
+      const clear = document.createElement("button"); clear.type = "button"; clear.className = "small";
+      clear.textContent = jobId ? t("resetPb") : t("clearMem");
+      clear.onclick = async () => {
+        if (!confirm(jobId ? t("confirmReset") : t("confirmClear"))) return;
+        await fetch("/memory/clear", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId }) });
+        loadMemory();
+      };
+      actions.append(clear);
+      memPanel.append(actions);
+    }
+
+    // ---------- Σχόλια μετά από κάθε αποτέλεσμα ----------
+    function showFeedback(jobId) {
+      const div = document.createElement("div");
+      div.className = "ev feedback";
+      const label = document.createElement("div"); label.className = "label"; label.textContent = t("fbTitle");
+      const row = document.createElement("div"); row.className = "fb";
+      let rating = null;
+      const up = document.createElement("button"); up.type = "button"; up.className = "small"; up.textContent = "👍";
+      const down = document.createElement("button"); down.type = "button"; down.className = "small"; down.textContent = "👎";
+      [up, down].forEach((b) => (b.onclick = () => {
+        rating = b === up ? "👍" : "👎";
+        up.classList.toggle("sel", b === up); down.classList.toggle("sel", b === down);
+      }));
+      const input = document.createElement("input"); input.placeholder = t("fbPlaceholder");
+      const send = document.createElement("button"); send.type = "button"; send.className = "small"; send.textContent = t("send");
+      const note = document.createElement("div"); note.className = "note";
+      send.onclick = async () => {
+        if (!rating && !input.value.trim()) return;
+        div.querySelectorAll("button, input").forEach((el) => (el.disabled = true));
+        await fetch("/feedback", { method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jobId, rating, comment: input.value }) });
+        note.textContent = input.value.trim() ? (jobId ? t("fbJob") : t("fbGeneral")) : t("fbThanks");
+        if (!memPanel.classList.contains("hidden")) loadMemory();
+      };
+      row.append(up, down, input, send);
+      div.append(label, row, note);
+      log.append(div);
+    }
+
+
+    // ---------- Πρόγραμμα και κατάσταση δουλειάς ----------
+    const statusRow = document.getElementById("statusRow");
+    const schedRow = document.getElementById("schedRow");
+    const daysBox = document.getElementById("days");
+    const ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first
+    ORDER.forEach((d) => {
+      const l = document.createElement("label");
+      const c = document.createElement("input"); c.type = "checkbox"; c.value = d;
+      l.append(c, document.createTextNode(t("days")[d]));
+      daysBox.append(l);
+    });
+    const fmt = (iso) => iso ? new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : t("never");
+
+    async function loadStatus() {
+      const jobId = jobs.find((j) => j.id === jobSel.value)?.id;
+      statusRow.classList.toggle("hidden", !jobId);
+      schedRow.classList.toggle("hidden", !jobId);
+      if (!jobId) return;
+      const st = await (await fetch("/jobs/status?job=" + jobId)).json();
+      if (!st) return;
+      daysBox.querySelectorAll("input").forEach((c) => (c.checked = !!st.schedule?.days.includes(Number(c.value))));
+      document.getElementById("schedTime").value = st.schedule?.time || "07:00";
+      const sched = st.schedule
+        ? `${t("every")} ${ORDER.filter((d) => st.schedule.days.includes(d)).map((d) => t("days")[d]).join(", ")} ${t("at")} ${st.schedule.time} · ${t("next")}: ${fmt(st.next)}`
+        : t("noSchedule");
+      const data = st.blocked ? st.blocked : st.hasNewData ? t("newData") : t("noNew");
+      statusRow.replaceChildren();
+      const parts = [["⏰", sched], ["🕘", `${t("lastRun")}: ${fmt(st.lastRun)}`], ["📂", data]];
+      if (st.last && st.last.kind !== "run") parts.push(["📝", `${t("lastNote")} (${fmt(st.last.date)}): ${st.last.summary}`]);
+      parts.forEach(([icon, text]) => {
+        const span = document.createElement("span");
+        span.textContent = `${icon} ${text}`;
+        span.style.marginRight = "12px";
+        statusRow.append(span);
+      });
+    }
+
+    async function saveSchedule(off) {
+      const jobId = jobs.find((j) => j.id === jobSel.value)?.id;
+      if (!jobId) return;
+      const days = [...daysBox.querySelectorAll("input:checked")].map((c) => Number(c.value));
+      if (!off && !days.length) { alert(t("pickDay")); return; }
+      const schedule = off ? null : { days, time: document.getElementById("schedTime").value || "07:00" };
+      await fetch("/jobs/schedule", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jobId, schedule }) });
+      loadStatus();
+    }
+    document.getElementById("schedSave").onclick = () => saveSchedule(false);
+    document.getElementById("schedOff").onclick = () => saveSchedule(true);
+    loadJobs();
+    let questionCard = null;
+
+    function add(type, text) {
+      const div = document.createElement("div");
+      div.className = "ev " + type;
+      const label = document.createElement("div");
+      label.className = "label";
+      label.textContent = t("labels")[type] || type;
+      div.append(label);
+      // Τα αρχεία που φτιάχνει το Ergon (output/…) γίνονται σύνδεσμοι για κατέβασμα.
+      const parts = String(text ?? "").split(/(output\/[\w.\-]+\.(?:xlsx|csv|md))/g);
+      for (const p of parts) {
+        const m = /^output\/([\w.\-]+\.(?:xlsx|csv|md))$/.exec(p);
+        if (m) {
+          const a = document.createElement("a");
+          a.href = "/output/" + encodeURIComponent(m[1]);
+          a.textContent = "⬇ " + m[1];
+          a.style.color = "var(--accent)";
+          if (!m[1].endsWith(".md")) a.setAttribute("download", m[1]); else a.target = "_blank";
+          div.append(a);
+        } else div.append(document.createTextNode(p));
+      }
+      log.append(div);
+      div.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+
+    // Κάρτα με τις ερωτήσεις: κουμπιά για τις επιλογές (η προτεινόμενη τονισμένη)
+    // και πεδίο για ελεύθερη απάντηση. Με το «Συνέχεια» στέλνει τις απαντήσεις στον server.
+    function showQuestions(questions) {
+      const div = document.createElement("div");
+      div.className = "ev question";
+      const label = document.createElement("div");
+      label.className = "label";
+      label.textContent = t("labels").question;
+      div.append(label);
+
+      const chosen = questions.map((q) => q.recommended);
+      const others = [];
+      questions.forEach((q, i) => {
+        const title = document.createElement("div");
+        title.className = "q";
+        title.textContent = q.question;
+        const opts = document.createElement("div");
+        opts.className = "opts";
+        const buttons = q.options.map((o) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "opt" + (o === q.recommended ? " rec sel" : "");
+          b.textContent = o;
+          if (o === q.recommended) {
+            const s = document.createElement("small");
+            s.textContent = t("recommend");
+            b.append(s);
+          }
+          b.onclick = () => {
+            chosen[i] = o;
+            other.value = "";
+            buttons.forEach((x) => x.classList.toggle("sel", x === b));
+          };
+          return b;
+        });
+        opts.append(...buttons);
+        const other = document.createElement("input");
+        other.className = "other";
+        other.placeholder = t("other");
+        other.oninput = () => buttons.forEach((x) => x.classList.toggle("sel", !other.value && x.textContent.startsWith(chosen[i])));
+        others.push(other);
+        div.append(title, opts, other);
+      });
+
+      const send = document.createElement("button");
+      send.type = "button";
+      send.className = "send";
+      send.textContent = t("continue");
+      const note = document.createElement("div");
+      note.className = "note";
+      note.textContent = t("timeout");
+      send.onclick = async () => {
+        const answers = chosen.map((c, i) => others[i].value.trim() || c);
+        send.disabled = true;
+        div.querySelectorAll("button, input").forEach((el) => (el.disabled = true));
+        try {
+          const r = await fetch("/answer", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ runId, answers }),
+          });
+          if (!r.ok) note.textContent = t("expired");
+        } catch {
+          note.textContent = t("notSent");
+        }
+      };
+      div.append(send, note);
+      log.append(div);
+      questionCard = div;
+      div.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+
+    // Μετά την απάντηση (ή τη λήξη του χρόνου), η κάρτα δείχνει τι αποφασίστηκε.
+    function showAnswers(answers) {
+      if (!questionCard) return;
+      questionCard.replaceChildren();
+      const label = document.createElement("div");
+      label.className = "label";
+      label.textContent = t("answers");
+      questionCard.append(label);
+      answers.forEach((a) => {
+        const line = document.createElement("div");
+        line.textContent = `${a.question} → ${a.answer}${a.byUser ? "" : " " + t("byErgon")}`;
+        questionCard.append(line);
+      });
+      questionCard = null;
+    }
+
+    document.getElementById("f").addEventListener("submit", (e) => {
+      e.preventDefault();
+      startRun(false);
+    });
+
+    // force = true: τρέχει τη δουλειά ακόμα κι αν δεν υπάρχουν νέα δεδομένα.
+    function startRun(force) {
+      const goal = document.getElementById("goal").value.trim();
+      if (!goal) return;
+      log.innerHTML = "";
+      btn.disabled = true;
+
+      const runJob = jobSel.value && jobSel.value !== "__new" ? jobSel.value : "";
+      const es = new EventSource("/run?goal=" + encodeURIComponent(goal) + (provider ? "&provider=" + provider : "") +
+        (runJob ? "&job=" + runJob : "") + (force ? "&force=1" : ""));
+      const end = () => { es.close(); btn.disabled = false; if (runJob) loadStatus(); };
+      es.onmessage = (msg) => {
+        const ev = JSON.parse(msg.data);
+        if (ev.type === "run") runId = ev.runId;
+        if (ev.type === "start") {
+          const chosen = document.querySelector(".brain button.sel");
+          add("start", ev.goal + (chosen ? "\n" + t("brain") + " " + chosen.textContent : ""));
+          return;
+        }
+        if (ev.type === "question") showQuestions(ev.questions);
+        if (ev.type === "answers") showAnswers(ev.answers);
+        if (ev.type === "thought") add("thought", ev.text);
+        if (ev.type === "tool_call") add("tool_call", `${ev.name}(${JSON.stringify(ev.args, null, 1)})`);
+        if (ev.type === "tool_result") add("tool_result", ev.result);
+        if (ev.type === "card") showCard(ev);
+        if (ev.type === "no_new_data") { end(); showNoNewData(ev.text); }
+        if (ev.type === "done") {
+          add("done", ev.text || t("finished")); end();
+          showFeedback(runJob);
+          if (!memPanel.classList.contains("hidden")) loadMemory();
+          if (!filesPanel.classList.contains("hidden")) loadFiles();
+        }
+        if (ev.type === "error") { add("error", ev.text); end(); }
+      };
+      es.onerror = () => end();
+    }
+
+
+    // Κάρτα αποτελεσμάτων για τα εργαλεία των schedules. Οι αριθμοί έρχονται από τον κώδικα, όχι από το μοντέλο.
+    const LIFE = /fire|smoke|panic/i;
+    function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function tile(n, label, tone) { const d = el("div", "tile " + (tone || "")); d.append(el("div", "n", String(n)), el("div", "t", label)); return d; }
+    function showCard(ev) {
+      const d = ev.data || {};
+      const div = el("div", "ev card");
+      if (ev.name === "notify_teams") {
+        div.append(el("div", "label", ev.send ? "Teams notified" : "Preview: what each team would get"));
+        const tb = el("table"); const hr = el("tr");
+        ["Team", "Items", "Critical", ev.send ? "Sent via" : "Channels"].forEach((x) => hr.append(el("th", "", x)));
+        tb.append(hr);
+        for (const r of Array.isArray(d) ? d : []) {
+          const tr = el("tr");
+          [r.team, r.items, r.critical, (ev.send ? r.sent : r.channels).join(" + ") || "—"].forEach((x) => tr.append(el("td", "", String(x))));
+          if (r.errors && r.errors.length) tr.append(el("td", "", "⚠ " + r.errors[0]));
+          tb.append(tr);
+        }
+        div.append(tb);
+        log.append(div); div.scrollIntoView({ behavior: "smooth", block: "end" });
+        return;
+      }
+      const rules = d.ruleChecks || { violations: 0, items: [] };
+      const tiles = el("div", "tiles");
+      let life = [];
+      if (ev.name === "weekly_door_check") {
+        div.append(el("div", "label", "Weekly check · results"));
+        const doors = d.doors || {};
+        const unexpected = d.unexpected || { total: 0, items: [] }, wrong = d.wrongValue || { total: 0, items: [] }, notDone = d.notDone || { total: 0, items: [] };
+        life = [...unexpected.items, ...wrong.items, ...notDone.items].filter((x) => LIFE.test(x.param))
+          .map((x) => `${x.door} · ${x.param}: ${x.was ?? "∅"} → ${x.now ?? "∅"}${x.requested ? " (requested " + x.requested + ")" : ""}`);
+        for (const x of rules.items || []) if (LIFE.test(x.column) && !life.some((l) => l.startsWith(x.door + " · " + x.column)))
+          life.push(`${x.door} · ${x.column}: ${x.actual}, should be ${x.expected} (rule${x.where === "Target" ? ", in target" : ""})`);
+        tiles.append(
+          tile(life.length, "Life safety", life.length ? "red" : "green"),
+          tile(unexpected.total + (doors.unexpectedAdded || []).length + (doors.unexpectedRemoved || []).length, "Unexpected changes", "amber"),
+          tile(wrong.total, "Wrong value", wrong.total ? "amber" : ""),
+          tile(notDone.total + (doors.addedPending || []).length + (doors.removedPending || []).length, "Not done", notDone.total ? "amber" : ""),
+          tile((d.done || {}).total || 0, "Done ✓", "green"),
+          tile(rules.violations || 0, "Rule violations", rules.violations ? "red" : "green"),
+          tile(d.stillToDoInBim || 0, "To do in BIM"),
+          tile(d.formattingOnlyIgnored || 0, "Formatting noise ignored"),
+        );
+      } else {
+        div.append(el("div", "label", "Comparison · results"));
+        const crit = (d.critical || {}).total || 0;
+        life = ((d.critical || {}).items || []).filter((x) => LIFE.test(x.param)).map((x) => `${x.door} · ${x.param}: ${x.was ?? "∅"} → ${x.now ?? "∅"}`);
+        tiles.append(
+          tile(life.length, "Life safety", life.length ? "red" : "green"),
+          tile(d.changedValues || 0, "Changed values", "amber"),
+          tile(crit, "Critical", crit ? "red" : ""),
+          tile(((d.doors || {}).added || []).length, "New doors", "green"),
+          tile(((d.doors || {}).removed || []).length, "Removed doors", "amber"),
+          tile(rules.violations || 0, "Rule violations", rules.violations ? "red" : "green"),
+          tile(d.formattingOnlyIgnored || 0, "Formatting noise ignored"),
+        );
+      }
+      div.append(tiles);
+      if (life.length) {
+        const stop = el("div", "stop"); stop.append(el("b", "", "LIFE SAFETY – STOP"));
+        for (const l of life.slice(0, 8)) stop.append(el("div", "", l));
+        if (life.length > 8) stop.append(el("div", "", `… +${life.length - 8} more in the Excel`));
+        div.append(stop);
+      }
+      const dl = el("div", "dl");
+      for (const f of ev.files || []) {
+        const a = el("a", "", (f.endsWith(".csv") ? "⬇ Revit update (CSV) · " : "⬇ Excel report · ") + f);
+        a.href = "/output/" + encodeURIComponent(f); a.setAttribute("download", f);
+        dl.append(a);
+      }
+      if ((ev.files || []).length) div.append(dl);
+      log.append(div); div.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+
+    // Πεδίο στόχου: Enter στέλνει (όπως πριν), Shift+Enter αλλάζει γραμμή· το ύψος ακολουθεί το κείμενο.
+    (() => {
+      const g = document.getElementById("goal");
+      const grow = () => { g.style.height = "auto"; g.style.height = Math.min(Math.max(g.scrollHeight + 2, 84), 320) + "px"; };
+      g.addEventListener("input", grow);
+      g.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); document.getElementById("f").requestSubmit(); }
+      });
+      setTimeout(grow, 0);
+
+      // Γραφομηχανή: το κείμενο του πεδίου εμφανίζεται λέξη λέξη μόλις ανοίγει η σελίδα.
+      // Σταματάει αμέσως αν ο χρήστης αρχίσει να γράφει.
+      const full = g.placeholder;
+      const tokens = full.split(/(\s+)/).filter(Boolean);   // words and spaces/line breaks
+      let i = 0, shown = "", timer = null;
+      const stop = () => { clearTimeout(timer); g.placeholder = full; };
+      const tick = () => {
+        if (g.value) return stop();
+        while (i < tokens.length && /^\s+$/.test(tokens[i])) shown += tokens[i++];
+        if (i >= tokens.length) { g.placeholder = full; return; }
+        shown += tokens[i++];
+        g.placeholder = shown + " ▍";
+        const pause = /[?.]$/.test(shown) ? 650 : 140;          // short pause at the end of a sentence
+        timer = setTimeout(tick, pause);
+      };
+      g.placeholder = "▍";
+      timer = setTimeout(tick, 500);
+      g.addEventListener("input", stop, { once: true });
+    })();
+
+    function showNoNewData(text) {
+      const div = document.createElement("div");
+      div.className = "ev thought";
+      const label = document.createElement("div"); label.className = "label"; label.textContent = t("noNewTitle");
+      const p = document.createElement("div"); p.textContent = text;
+      const again = document.createElement("button"); again.type = "button"; again.className = "small";
+      again.style.marginTop = "10px"; again.textContent = t("runAnyway");
+      again.onclick = () => startRun(true);
+      div.append(label, p, again);
+      log.append(div);
+    }
+  </script>
+</body>
+</html>

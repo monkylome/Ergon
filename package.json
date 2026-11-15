@@ -1,0 +1,23 @@
+{
+  "name": "ergon",
+  "version": "1.0.0",
+  "description": "Ergon: ένα AI agent που κάνει τη δουλειά από την αρχή ως το τέλος, χωρίς εξωτερικές βιβλιοθήκες",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "cli": "node --env-file=.env cli.js",
+    "mock": "node server.js --mock",
+    "due": "node --env-file=.env run-due.js",
+    "schedule:install": "node schedule-mac.js",
+    "schedule:uninstall": "node schedule-mac.js --uninstall",
+    "doors": "node doors/cli.js",
+    "doors:demo": "node doors/gen-demo.js input 5000",
+    "telegram:chats": "node --env-file=.env doors/telegram-chats.js",
+    "mcp": "node --env-file=.env mcp.js",
+    "demo:reset": "node doors/demo.js reset",
+    "demo:new-week": "node doors/demo.js new-week"
+  },
+  "engines": {
+    "node": ">=20.6"
+  }
+}

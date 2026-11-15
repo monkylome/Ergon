@@ -1,0 +1,104 @@
+{
+  "_help": "Copy this file to teams.json. Each team gets only the findings in its own columns. telegram = chat id (find it with: npm run telegram:chats); email = an address or a list; agent = the team's AI agent (or, for the manager, the company's central agent): \"https://…\" or {\"url\": \"https://…\", \"tokenEnv\": \"NAME_OF_VARIABLE_IN_ENV\"}, receives the findings over A2A (message/send). Leave a channel empty to skip it. '*' = all columns. doors: true = also gets doors that were added or went missing. owner: true = the manager: scheduled runs send their questions and summary here on Telegram.",
+  "teams": [
+    {
+      "name": "Fire safety",
+      "columns": [
+        "FIRE RATING (MIN.)",
+        "SMOKE DOOR",
+        "Panic Bar",
+        "DOOR CLOSER_txt",
+        "HOLD OPEN (ELM - ELECTROMAGNETIC, MEC - MECHANICAL)",
+        "DOOR TYPE DETAIL DRAWING"
+      ],
+      "telegram": "",
+      "email": "",
+      "agent": ""
+    },
+    {
+      "name": "Architects",
+      "columns": [
+        "STRUCTURAL WIDTH (mm)",
+        "STRUCTURAL HEIGHT (mm)",
+        "DOOR WIDTH (mm)",
+        "DOOR HEIGHT (mm)",
+        "HANDING DIN",
+        "DOOR TYPE",
+        "ROOM NAME",
+        "LEVEL",
+        "WALL TYPE",
+        "WALL THICKNESS (mm)",
+        "REQUIRED CLEAR OPENING (mm)",
+        "DETAIL DRAWING",
+        "UNDERCUT"
+      ],
+      "doors": true,
+      "telegram": "",
+      "email": "",
+      "agent": ""
+    },
+    {
+      "name": "Electrical",
+      "columns": [
+        "Door Contact_txt",
+        "SECURITY",
+        "Security - Electric Strike",
+        "Automatic Door (text)",
+        "HOLD OPEN (ELM - ELECTROMAGNETIC, MEC - MECHANICAL)"
+      ],
+      "telegram": "",
+      "email": "",
+      "agent": ""
+    },
+    {
+      "name": "Hardware supplier",
+      "columns": [
+        "HANDLE TYPE (Secure Side)",
+        "HANDLE TYPE (Unsecure Side)",
+        "Handle Type 3",
+        "Handle Type 4",
+        "Hardware Set",
+        "LOCK with CYLINDER",
+        "Flush Bolt",
+        "Priority mechanism",
+        "Panic Bar",
+        "DOOR CLOSER_txt",
+        "KICKPLATE (Armor Plate up to 90cm height (both sides), extended across the full with of the panel)",
+        "Drop Down Seal"
+      ],
+      "telegram": "",
+      "email": "",
+      "agent": ""
+    },
+    {
+      "name": "Interior design",
+      "columns": [
+        "LEAF FINISH (both front & back)",
+        "LEAF MATERIAL",
+        "FRAME FINISH",
+        "FRAME MATERIAL",
+        "FRAME TYPE",
+        "ACOUSTIC RATING (dB)",
+        "VISION PANEL",
+        "RAL COLOUR",
+        "MidRail",
+        "Sheet Protection (text)",
+        "Edge Protection"
+      ],
+      "telegram": "",
+      "email": "",
+      "agent": ""
+    },
+    {
+      "name": "Door manager",
+      "columns": [
+        "*"
+      ],
+      "doors": true,
+      "telegram": "",
+      "email": "",
+      "owner": true,
+      "agent": ""
+    }
+  ]
+}
